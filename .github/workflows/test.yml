@@ -1,0 +1,38 @@
+name: Security & RAG Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Compile check (warnings as errors)
+        run: >
+          python -W error -m py_compile
+          rag_assistant.py
+          eval_rag.py
+          fetch_knowledge.py
+          core/config.py
+          core/db.py
+          core/rag.py
+          core/providers.py
+          server/http_api.py
+          tests/test_security_and_rag.py
+
+      - name: Run zero-dependency unittest suite
+        run: python -W error -m unittest discover -s tests -v

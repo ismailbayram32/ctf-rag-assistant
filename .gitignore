@@ -1,0 +1,26 @@
+# Local runtime databases & user data (never commit)
+rag_index.db
+chats.db
+*.db-wal
+*.db-shm
+settings.json
+uploads/
+
+# Third-party downloaded knowledge packs (fetched via fetch_knowledge.py)
+knowledge/owasp-cheatsheets/
+knowledge/owasp-wstg/
+knowledge/owasp-mastg/
+knowledge/hacktricks-reversing/
+knowledge/hacktricks-forensics/
+knowledge/hacktricks-web-network/
+knowledge/hacktricks-pwn-crypto-privesc/
+
+# Temporary & Python cache
+_tmp_repos/
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.DS_Store
+Thumbs.db

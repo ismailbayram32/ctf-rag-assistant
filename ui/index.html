@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Yerel CTF &amp; Siber Güvenlik RAG Asistanı</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --card: #172033;
+    --code-bg: #090e1a;
+    --code-head: #1e293b;
+    --border: #263248;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-dark: #0284c7;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --danger: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+  aside {
+    width: 315px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  h1 { font-size: 1.06rem; margin: 0; color: var(--accent); letter-spacing: -0.01em; }
+  h2 { font-size: 0.74rem; margin: 6px 0 0; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .pill {
+    font-size: 0.76rem;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .pill strong { color: var(--text); font-weight: 600; }
+
+  .tabs { display: flex; gap: 6px; background: var(--bg); padding: 4px; border-radius: 9px; border: 1px solid var(--border); }
+  .tab-btn {
+    flex: 1; background: transparent; color: var(--muted); border: none; border-radius: 6px;
+    padding: 7px 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+  }
+  .tab-btn.active { background: var(--card); color: var(--accent); }
+  .tab-panel { display: none; flex: 1; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; }
+  .tab-panel.active { display: flex; }
+
+  .session-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; flex: 1; padding-right: 2px; }
+  .session-item {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 10px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .session-item:hover { border-color: #3b4f70; }
+  .session-item.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+  .session-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .session-title { font-size: 0.85rem; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; animation: pulse 1.2s infinite ease-in-out; }
+  .session-meta { font-size: 0.72rem; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  .session-actions { display: flex; gap: 4px; }
+  .icon-btn {
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    border-radius: 5px; padding: 2px 6px; font-size: 0.75rem; cursor: pointer;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--border); background: rgba(255,255,255,0.05); }
+  .icon-btn.del:hover { color: var(--danger); border-color: rgba(248,113,113,0.4); }
+
+  ul#docList { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 5px; max-height: 240px; overflow-y: auto; }
+  ul#docList li {
+    font-size: 0.83rem; padding: 7px 10px; background: var(--bg);
+    border-radius: 7px; border: 1px solid var(--border); word-break: break-all; color: #cbd5e1;
+  }
+  button {
+    background: var(--accent); color: #082f49; border: none; border-radius: 8px;
+    padding: 9px 14px; font-weight: 600; font-size: 0.86rem; cursor: pointer;
+    transition: opacity 0.15s, background 0.15s;
+  }
+  button:hover:not(:disabled) { opacity: 0.92; }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button.secondary:hover:not(:disabled) { background: rgba(255,255,255,0.04); }
+  button.stop { background: #dc2626; color: #fff; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+  main.drag-over { outline: 2px dashed var(--accent); outline-offset: -8px; }
+  header#chatHeader {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  #activeTitle { font-size: 0.96rem; font-weight: 600; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .header-actions button { padding: 6px 10px; font-size: 0.8rem; }
+
+  #chat { flex: 1; overflow-y: auto; padding: 22px 28px; display: flex; flex-direction: column; gap: 18px; }
+  .empty-state { margin: auto; text-align: center; color: var(--muted); max-width: 500px; line-height: 1.6; }
+  .empty-state strong { color: var(--text); }
+
+  .msg { max-width: 900px; padding: 14px 18px; border-radius: 12px; line-height: 1.62; font-size: 0.95rem; word-wrap: break-word; }
+  .msg.user { align-self: flex-end; background: var(--accent-dark); color: #fff; white-space: pre-wrap; border-bottom-right-radius: 4px; }
+  .msg.assistant { align-self: flex-start; width: min(900px, 100%); background: var(--card); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+
+  .status-bar {
+    display: flex; align-items: center; gap: 10px; font-size: 0.84rem; color: var(--accent);
+    padding: 6px 10px; margin-bottom: 10px; background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px;
+  }
+  .status-bar.hidden { display: none; }
+  .pulse-dots { display: inline-flex; gap: 4px; align-items: center; }
+  .pulse-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite ease-in-out; }
+  .pulse-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .pulse-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes pulse { 0%, 80%, 100% { transform: scale(0.6); opacity: 0.35; } 40% { transform: scale(1.1); opacity: 1; } }
+  .timer { margin-left: auto; font-family: ui-monospace, Consolas, monospace; font-size: 0.78rem; color: var(--muted); }
+
+  .md-body > *:first-child { margin-top: 0; }
+  .md-body > *:last-child { margin-bottom: 0; }
+  .md-body p { margin: 0.55em 0; }
+  .md-body h1, .md-body h2, .md-body h3, .md-body h4 { color: #f8fafc; margin: 1.05em 0 0.45em; line-height: 1.3; font-weight: 700; }
+  .md-body h1 { font-size: 1.22rem; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+  .md-body h2 { font-size: 1.1rem; }
+  .md-body h3 { font-size: 1.01rem; color: var(--accent); }
+  .md-body h4 { font-size: 0.95rem; color: #bae6fd; }
+  .md-body ul, .md-body ol { margin: 0.5em 0; padding-left: 1.45em; }
+  .md-body li { margin: 0.28em 0; }
+  .md-body strong { color: #f8fafc; }
+  .md-body a { color: #7dd3fc; text-decoration: underline; }
+  .md-body blockquote {
+    margin: 0.7em 0; padding: 8px 12px; border-left: 3px solid var(--accent);
+    background: rgba(15, 23, 42, 0.55); color: #cbd5e1; border-radius: 0 6px 6px 0;
+  }
+  .md-body hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+  .md-body table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 0.88rem; }
+  .md-body th, .md-body td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; }
+  .md-body th { background: rgba(56, 189, 248, 0.1); color: #f8fafc; font-weight: 600; }
+  .md-body tr:nth-child(even) td { background: rgba(15, 23, 42, 0.35); }
+  .md-body code.inline-code {
+    font-family: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, monospace;
+    font-size: 0.86em; background: #0b1222; color: #7dd3fc; border: 1px solid #23324a;
+    padding: 1px 6px; border-radius: 5px;
+  }
+
+  .msg-actions { display: flex; gap: 6px; margin-top: 8px; opacity: 0.65; transition: opacity 0.15s; }
+  .msg:hover .msg-actions { opacity: 1; }
+  .msg.user .msg-actions { justify-content: flex-end; }
+  .msg-act-btn {
+    background: rgba(15, 23, 42, 0.35); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 6px; padding: 3px 8px; font-size: 0.74rem; font-weight: 500; cursor: pointer;
+  }
+  .msg-act-btn:hover { background: rgba(15, 23, 42, 0.65); border-color: #fff; }
+  .edit-box { display: flex; flex-direction: column; gap: 8px; min-width: 320px; }
+  .edit-box textarea { width: 100%; min-height: 70px; background: #0b1120; color: #fff; }
+  .edit-btns { display: flex; gap: 6px; justify-content: flex-end; }
+
+  .code-block {
+    margin: 12px 0; border-radius: 10px; overflow: hidden; border: 1px solid #2b3a55;
+    background: var(--code-bg); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  }
+  .code-header {
+    display: flex; align-items: center; justify-content: space-between; padding: 6px 12px;
+    background: var(--code-head); border-bottom: 1px solid #2b3a55;
+    font-family: "Cascadia Code", Consolas, ui-monospace, monospace; font-size: 0.76rem; color: var(--muted);
+  }
+  .code-dots { display: inline-flex; gap: 5px; margin-right: 8px; vertical-align: middle; }
+  .code-dots i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+  .code-dots i:nth-child(1) { background: #ef4444; }
+  .code-dots i:nth-child(2) { background: #f59e0b; }
+  .code-dots i:nth-child(3) { background: #22c55e; }
+  .copy-btn {
+    background: rgba(255,255,255,0.06); color: #cbd5e1; border: 1px solid #334155;
+    border-radius: 5px; padding: 3px 9px; font-size: 0.74rem; font-weight: 500; cursor: pointer;
+  }
+  .copy-btn:hover { background: rgba(56, 189, 248, 0.16); color: #fff; border-color: var(--accent); }
+  .code-block pre {
+    margin: 0; padding: 12px 14px; overflow-x: auto;
+    font-family: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, monospace;
+    font-size: 0.87rem; line-height: 1.55; color: #e2e8f0;
+  }
+
+  .sources {
+    margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.78rem; color: var(--muted);
+  }
+  .source-notice {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(245, 158, 11, 0.12); color: #fcd34d;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    padding: 3px 9px; border-radius: 999px; font-size: 0.76rem;
+  }
+  .sources.hidden { display: none; }
+  .source-chip {
+    background: rgba(52, 211, 153, 0.1); color: var(--ok); border: 1px solid rgba(52, 211, 153, 0.28);
+    padding: 2px 8px; border-radius: 999px; font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.75rem; cursor: pointer; transition: background 0.15s;
+  }
+  .source-chip:hover, .source-chip.active { background: rgba(52, 211, 153, 0.24); border-color: var(--ok); }
+  .source-preview {
+    width: 100%; margin-top: 6px; padding: 9px 11px; background: var(--code-bg);
+    border: 1px solid #2b3a55; border-radius: 8px;
+    font-family: ui-monospace, Consolas, monospace; font-size: 0.77rem; color: #cbd5e1;
+    white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow-y: auto;
+  }
+
+  .cursor { display: inline-block; width: 8px; height: 1em; background: var(--accent); vertical-align: -2px; margin-left: 2px; animation: blink 0.9s infinite; }
+  @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+  form#askForm { display: flex; flex-direction: column; gap: 8px; padding: 12px 24px; border-top: 1px solid var(--border); background: var(--panel); }
+  .input-row { display: flex; gap: 10px; align-items: flex-end; }
+  .composer-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 2px; }
+  .composer-bar .attach-btn { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 5px 10px; font-size: 0.8rem; border-radius: 7px; cursor: pointer; }
+  .composer-bar .attach-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .composer-bar .chip-toggle {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 0.79rem; color: #cbd5e1;
+    padding: 4px 9px; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; cursor: pointer; user-select: none;
+  }
+  .composer-bar .chip-toggle input { margin: 0; cursor: pointer; }
+  .composer-bar .mini-btn { padding: 5px 9px; font-size: 0.79rem; border-radius: 7px; }
+  .token-meter {
+    margin-left: auto; font-family: ui-monospace, Consolas, monospace; font-size: 0.75rem;
+    padding: 3px 8px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); color: var(--muted);
+  }
+  .token-meter.warn { color: var(--warn); border-color: rgba(251, 191, 36, 0.5); }
+  .token-meter.danger { color: var(--danger); border-color: rgba(248, 113, 113, 0.6); }
+
+  #scrollBottomBtn {
+    display: none; position: fixed; right: 36px; bottom: 132px; z-index: 50;
+    background: var(--panel); color: var(--accent); border: 1px solid var(--accent);
+    border-radius: 999px; padding: 6px 13px; font-size: 0.8rem; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  }
+  #scrollBottomBtn.show { display: inline-flex; align-items: center; gap: 5px; }
+
+  #previewBar { display: none; flex-wrap: wrap; gap: 8px; padding-bottom: 4px; }
+  #previewBar.has-items { display: flex; }
+  .preview-item { position: relative; width: 78px; height: 62px; border-radius: 8px; overflow: hidden; border: 1px solid var(--accent); background: var(--bg); }
+  .preview-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .preview-remove {
+    position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; padding: 0;
+    border-radius: 50%; background: rgba(15, 23, 42, 0.85); color: #fff; font-size: 0.72rem; line-height: 20px; text-align: center; cursor: pointer;
+  }
+  .file-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px;
+    background: var(--bg); border: 1px solid var(--accent); color: #bae6fd;
+    font-size: 0.8rem; font-family: ui-monospace, Consolas, monospace;
+  }
+  .file-chip button { background: transparent; color: var(--muted); padding: 0 3px; font-size: 0.78rem; }
+  .file-chip button:hover { color: var(--danger); }
+
+  .msg-images { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .msg-images img { max-width: 260px; max-height: 190px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.25); cursor: zoom-in; display: block; }
+  #lightbox { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(2, 6, 23, 0.88); align-items: center; justify-content: center; padding: 24px; cursor: zoom-out; }
+  #lightbox.open { display: flex; }
+  #lightbox img { max-width: 94vw; max-height: 92vh; border-radius: 10px; border: 1px solid var(--border); }
+
+  select.provider-select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+  select.provider-select:focus { outline: none; border-color: var(--accent); }
+  details.think-box { margin-bottom: 10px; background: rgba(15, 23, 42, 0.55); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 0.82rem; color: var(--muted); }
+  details.think-box.hidden { display: none; }
+  details.think-box summary { cursor: pointer; font-weight: 600; color: #93c5fd; user-select: none; }
+  details.think-box pre { margin: 8px 0 0; white-space: pre-wrap; word-wrap: break-word; font-family: ui-monospace, Consolas, monospace; font-size: 0.78rem; color: #94a3b8; max-height: 220px; overflow-y: auto; }
+
+  #apiModal, #ragReviewModal { display: none; position: fixed; inset: 0; z-index: 1001; background: rgba(2, 6, 23, 0.78); align-items: center; justify-content: center; padding: 20px; }
+  #apiModal.open, #ragReviewModal.open { display: flex; }
+  .modal-card { width: min(460px, 100%); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 16px 40px rgba(0,0,0,0.45); }
+  .modal-card.wide { width: min(720px, 100%); }
+  .modal-card h3 { margin: 0; color: var(--accent); font-size: 1rem; }
+  .modal-card p { margin: 0; font-size: 0.82rem; color: var(--muted); line-height: 1.45; }
+  .modal-card label { font-size: 0.8rem; color: #cbd5e1; display: flex; flex-direction: column; gap: 5px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+
+  textarea {
+    flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 11px 14px; font-family: inherit; font-size: 0.94rem;
+    resize: vertical; min-height: 52px; max-height: 220px; line-height: 1.45;
+  }
+  textarea:focus, input:focus { outline: none; border-color: var(--accent); }
+  .note-box { display: flex; flex-direction: column; gap: 7px; }
+  input { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+  <aside>
+    <h1>Yerel CTF RAG Asistanı</h1>
+    <div class="pill" id="modelInfo">Model yükleniyor...</div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="chats">Sohbetler</button>
+      <button type="button" class="tab-btn" data-tab="target" id="targetTabBtn">Hedef</button>
+      <button type="button" class="tab-btn" data-tab="knowledge">Bilgi</button>
+    </div>
+
+    <div id="tab-chats" class="tab-panel active">
+      <button type="button" id="newChatBtn">+ Yeni Sohbet</button>
+      <div class="session-list" id="sessionList"></div>
+    </div>
+
+    <div id="tab-target" class="tab-panel">
+      <h2>CTF Hedef Durumu (Scratchpad)</h2>
+      <p style="margin:0;font-size:0.78rem;color:var(--muted);line-height:1.45;">
+        Model metin ve ekran görüntülerindeki hedef IP, URL, port ve bulguları buraya <strong>otomatik işler</strong>. İsterseniz elle de düzenleyebilirsiniz.
+      </p>
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.79rem;color:#cbd5e1;cursor:pointer;">
+        <input type="checkbox" id="autoScratchpadToggle" checked style="margin:0;cursor:pointer;" /> Otomatik doldur ve güncelle
+      </label>
+      <textarea id="scratchpadInput" rows="11" placeholder="Sohbete hedef IP, nmap/sqlmap çıktısı veya ekran görüntüsü attığınızda burası otomatik dolacaktır..."></textarea>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="secondary" id="fillTemplateBtn" style="flex:1;font-size:0.78rem;padding:7px;">Şablon</button>
+        <button type="button" id="saveScratchpadBtn" style="flex:1;font-size:0.78rem;padding:7px;">Kaydet</button>
+      </div>
+      <div id="scratchpadStatus" style="font-size:0.75rem;color:var(--ok);"></div>
+    </div>
+
+    <div id="tab-knowledge" class="tab-panel">
+      <h2 id="docCountHeading">Dosyalar (knowledge/)</h2>
+      <ul id="docList"></ul>
+      <button type="button" class="secondary" id="reindexBtn">Yeniden İndeksle</button>
+      <h2>Hızlı Not Ekle</h2>
+      <div class="note-box">
+        <input id="noteName" placeholder="ornek-not.md" />
+        <textarea id="noteContent" rows="5" placeholder="CTF notunuzu veya write-up özetinizi buraya yapıştırın..."></textarea>
+        <button type="button" class="secondary" id="saveNoteBtn">Notu Kaydet ve İndeksle</button>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <header id="chatHeader">
+      <div id="activeTitle">Yeni Sohbet</div>
+      <div class="header-actions">
+        <button type="button" class="secondary" id="unloadBtn" title="Modeli GPU VRAM belleğinden hemen boşalt">VRAM Boşalt</button>
+        <button type="button" class="secondary" id="renameChatBtn" title="Sohbeti yeniden adlandır">Adlandır</button>
+        <button type="button" class="secondary" id="exportChatBtn" title="Sohbeti Markdown olarak indir">.md İndir</button>
+        <button type="button" class="secondary" id="saveToRagBtn" title="Bu sohbeti temiz bir CTF Bilgi Kartına dönüştürüp RAG'a ekle">RAG'a Ekle</button>
+      </div>
+    </header>
+    <div id="chat"></div>
+    <button type="button" id="scrollBottomBtn">↓ En Alta İn</button>
+    <form id="askForm">
+      <div id="previewBar"></div>
+      <div class="input-row">
+        <input type="file" id="imageInput" accept="image/png,image/jpeg,image/webp,.nmap,.txt,.py,.c,.cpp,.h,.php,.js,.ts,.json,.xml,.log,.md,.sh,.ps1,.html,.sql,.conf,.yaml,.yml" multiple style="display:none;" />
+        <textarea id="question" placeholder="CTF sorunuzu yazın, Ctrl+V ile ekran görüntüsü yapıştırın veya .nmap/.py/.log dosyası sürükleyin..."></textarea>
+        <button type="submit" id="sendBtn">Gönder</button>
+      </div>
+      <div class="composer-bar">
+        <button type="button" class="attach-btn" id="attachBtn" title="Ekran görüntüsü veya .nmap / .py / .c / .log dosyası ekle">📎 Dosya/Görsel</button>
+        <select id="providerSelect" class="provider-select" title="Aktif yapay zeka motorunu seçin">
+          <option value="ollama">Yerel (Ollama)</option>
+          <option value="gemini">Gemini API</option>
+        </select>
+        <button type="button" class="secondary mini-btn" id="apiSettingsBtn" title="Gemini API anahtarı ve model ayarları">⚙ API</button>
+        <label class="chip-toggle" title="Kapatıldığında sadece modelin kendi bilgisi kullanılır">
+          <input type="checkbox" id="ragToggle" checked /> RAG
+        </label>
+        <label class="chip-toggle" title="Adım adım düşünme modu (daha tutarlı yanıtlar için önerilir)">
+          <input type="checkbox" id="thinkToggle" checked /> Düşünme
+        </label>
+        <label class="chip-toggle" title="Açıkken ekran görüntüsü önce OCR ile okunur, sonra RAG + ctf-tutor ile derin analiz edilir">
+          <input type="checkbox" id="visionRagToggle" /> Görsel→RAG
+        </label>
+        <span class="token-meter" id="tokenMeter" title="Tahmini bağlam penceresi doluluğu (geçmiş + hedef + soru + dosyalar)">~0.4k / 8.1k token</span>
+      </div>
+    </form>
+  </main>
+
+  <div id="lightbox"><img id="lightboxImg" src="" alt="Önizleme" /></div>
+  <div id="apiModal">
+    <div class="modal-card">
+      <h3>Bulut API Ayarları (Gemini)</h3>
+      <p>Anahtarınız <code>GEMINI_API_KEY</code> ortam değişkeninden (öncelikli) veya yereldeki gitignored <code>settings.json</code> dosyasından okunur. Anahtar için: <code>aistudio.google.com/apikey</code></p>
+      <div class="pill" id="apiKeyStatus">Durum yükleniyor...</div>
+      <label>
+        Gemini API Anahtarı (yeni anahtar girin veya mevcutu korumak için boş bırakın)
+        <input type="password" id="geminiKeyInput" placeholder="AIzaSy..." autocomplete="off" />
+      </label>
+      <label>
+        Gemini Modeli
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="geminiModelInput" list="geminiModelsList" placeholder="gemini-4-hydrogen" style="flex:1;" />
+          <button type="button" class="secondary" id="fetchGeminiModelsBtn" style="white-space:nowrap;padding:6px 10px;font-size:0.8rem;">Modelleri Getir</button>
+        </div>
+        <datalist id="geminiModelsList">
+          <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+          <option value="gemini-4-neon">Gemini 4 Neon</option>
+          <option value="gemini-4-carbon">Gemini 4 Carbon</option>
+          <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+          <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+        </datalist>
+      </label>
+      <div id="fetchedModelsWrap" style="display:none;flex-direction:column;gap:5px;">
+        <span style="font-size:0.76rem;color:var(--ok);" id="fetchedModelsCount"></span>
+        <select id="fetchedModelsSelect" class="provider-select" style="width:100%;padding:7px 8px;"></select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="secondary" id="clearApiKeyBtn">Anahtarı Sil</button>
+        <button type="button" class="secondary" id="closeApiModalBtn">Kapat</button>
+        <button type="button" id="saveApiModalBtn">Kaydet</button>
+      </div>
+    </div>
+  </div>
+  <div id="ragReviewModal">
+    <div class="modal-card wide">
+      <h3>Akıllı RAG Bilgi Kartı — Önizle ve Onayla</h3>
+      <p>Model bu sohbetten gereksiz deneme-yanılmaları ayıklayarak temiz bir CTF Bilgi Kartı oluşturdu. Kaydetmeden önce inceleyip düzenleyebilirsiniz.</p>
+      <label>
+        Dosya Adı (knowledge/ altında)
+        <input type="text" id="ragReviewName" placeholder="ctf-kart-ornek.md" />
+      </label>
+      <label>
+        Bilgi Kartı İçeriği (Markdown)
+        <textarea id="ragReviewContent" rows="13" style="font-family:ui-monospace,Consolas,monospace;font-size:0.84rem;"></textarea>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="secondary" id="closeRagReviewBtn">İptal</button>
+        <button type="button" id="confirmRagSaveBtn">Onayla ve Bilgi Bankasına Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+<script nonce="__CSP_NONCE__">
+const CSRF_TOKEN = "__CSRF_TOKEN__";
+function apiFetch(url, options = {}) {
+  const method = (options.method || 'GET').toUpperCase();
+  const headers = { ...(options.headers || {}) };
+  if (method !== 'GET' && method !== 'HEAD') {
+    headers['X-CSRF-Token'] = CSRF_TOKEN;
+  }
+  return fetch(url, { ...options, headers });
+}
+
+let activeSessionId = localStorage.getItem('ctf_active_session_id') || null;
+let sessionsCache = [];
+let activeHistoryChars = 0;
+let pendingImages = [];
+let pendingFiles = [];
+const activeStreams = new Map();
+
+const chatEl = document.getElementById('chat');
+const scrollBottomBtn = document.getElementById('scrollBottomBtn');
+const docListEl = document.getElementById('docList');
+const sessionListEl = document.getElementById('sessionList');
+const modelInfoEl = document.getElementById('modelInfo');
+const activeTitleEl = document.getElementById('activeTitle');
+const previewBarEl = document.getElementById('previewBar');
+const imageInputEl = document.getElementById('imageInput');
+const lightboxEl = document.getElementById('lightbox');
+const lightboxImgEl = document.getElementById('lightboxImg');
+const mainEl = document.querySelector('main');
+const tokenMeterEl = document.getElementById('tokenMeter');
+let autoScroll = true;
+
+function updateTokenMeter() {
+  const qLen = (document.getElementById('question').value || '').length;
+  const spLen = (document.getElementById('scratchpadInput').value || '').length;
+  const filesLen = pendingFiles.reduce((acc, f) => acc + Math.min(f.content.length, 14000), 0);
+  const ragEst = document.getElementById('ragToggle').checked ? 2200 : 0;
+  const sysEst = 1400;
+  const totalChars = sysEst + activeHistoryChars + spLen + qLen + filesLen + ragEst;
+  const estTokens = Math.round(totalChars / 3.6);
+  const isCloud = document.getElementById('providerSelect').value === 'gemini';
+  const maxCtx = isCloud ? 1000000 : 8192;
+  const kTok = (estTokens / 1000).toFixed(1);
+  tokenMeterEl.textContent = isCloud ? `~${kTok}k token (Bulut)` : `~${kTok}k / 8.1k token`;
+  tokenMeterEl.classList.remove('warn', 'danger');
+  if (!isCloud) {
+    if (estTokens > maxCtx * 0.90) tokenMeterEl.classList.add('danger');
+    else if (estTokens > maxCtx * 0.72) tokenMeterEl.classList.add('warn');
+  }
+}
+
+document.getElementById('question').addEventListener('input', updateTokenMeter);
+document.getElementById('scratchpadInput').addEventListener('input', updateTokenMeter);
+document.getElementById('ragToggle').addEventListener('change', updateTokenMeter);
+
+function getBottomGap() {
+  return chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight;
+}
+function updateScrollButton() {
+  scrollBottomBtn.classList.toggle('show', !autoScroll && getBottomGap() > 80);
+}
+function scrollToBottomIfAllowed(force = false) {
+  if (force) autoScroll = true;
+  if (autoScroll) chatEl.scrollTop = chatEl.scrollHeight;
+  updateScrollButton();
+}
+chatEl.addEventListener('wheel', (e) => {
+  if (e.deltaY < 0) { autoScroll = false; updateScrollButton(); }
+}, { passive: true });
+chatEl.addEventListener('touchstart', () => {
+  if (getBottomGap() > 24) { autoScroll = false; updateScrollButton(); }
+}, { passive: true });
+chatEl.addEventListener('scroll', () => {
+  const gap = getBottomGap();
+  if (gap > 36) autoScroll = false;
+  else if (gap <= 16) autoScroll = true;
+  updateScrollButton();
+}, { passive: true });
+scrollBottomBtn.onclick = () => scrollToBottomIfAllowed(true);
+
+lightboxEl.onclick = () => lightboxEl.classList.remove('open');
+
+function renderPreviews() {
+  previewBarEl.innerHTML = '';
+  previewBarEl.classList.toggle('has-items', pendingImages.length > 0 || pendingFiles.length > 0);
+  pendingImages.forEach((img, idx) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'preview-item';
+    wrap.innerHTML = `<img src="${img.data}" alt="ek" /><button type="button" class="preview-remove" title="Kaldır">✕</button>`;
+    wrap.querySelector('.preview-remove').onclick = () => {
+      pendingImages.splice(idx, 1);
+      renderPreviews();
+    };
+    previewBarEl.appendChild(wrap);
+  });
+  pendingFiles.forEach((f, idx) => {
+    const chip = document.createElement('div');
+    chip.className = 'file-chip';
+    chip.innerHTML = `<span>📄 ${escapeHtml(f.name)} (${Math.max(1, Math.round(f.content.length / 1024))} KB)</span><button type="button" title="Kaldır">✕</button>`;
+    chip.querySelector('button').onclick = () => {
+      pendingFiles.splice(idx, 1);
+      renderPreviews();
+    };
+    previewBarEl.appendChild(chip);
+  });
+  updateTokenMeter();
+}
+
+const TEXT_FILE_EXT = /\.(nmap|txt|py|c|cpp|h|php|js|ts|json|xml|log|md|sh|ps1|html|sql|conf|yaml|yml|ini|cfg)$/i;
+
+const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
+function addAttachmentFiles(fileList) {
+  for (const file of fileList) {
+    if (!file) continue;
+    if (file.type && file.type.startsWith('image/')) {
+      if (!ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+        alert(`"${file.name || 'görsel'}" güvenlik nedeniyle reddedildi. Yalnızca PNG, JPEG ve WebP görselleri desteklenir (SVG engellenir).`);
+        continue;
+      }
+      if (pendingImages.length >= 4) continue;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (pendingImages.length < 4) {
+          pendingImages.push({ name: file.name || 'screenshot.png', data: reader.result });
+          renderPreviews();
+        }
+      };
+      reader.readAsDataURL(file);
+    } else if (TEXT_FILE_EXT.test(file.name) || (file.type && file.type.startsWith('text/'))) {
+      if (pendingFiles.length >= 4) continue;
+      if (file.size > 120 * 1024) {
+        alert(`"${file.name}" çok büyük (maksimum 120 KB metin/kod dosyası).`);
+        continue;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (pendingFiles.length < 4) {
+          pendingFiles.push({ name: file.name, content: String(reader.result || '') });
+          renderPreviews();
+        }
+      };
+      reader.readAsText(file);
+    }
+  }
+}
+
+document.getElementById('attachBtn').onclick = () => imageInputEl.click();
+imageInputEl.onchange = () => { addAttachmentFiles(imageInputEl.files); imageInputEl.value = ''; };
+
+document.getElementById('question').addEventListener('paste', (e) => {
+  const items = e.clipboardData?.items || [];
+  const files = [];
+  for (const item of items) {
+    if (item.type && item.type.startsWith('image/')) {
+      const f = item.getAsFile();
+      if (f) files.push(f);
+    }
+  }
+  if (files.length) { e.preventDefault(); addAttachmentFiles(files); }
+});
+
+mainEl.addEventListener('dragover', (e) => { e.preventDefault(); mainEl.classList.add('drag-over'); });
+mainEl.addEventListener('dragleave', () => mainEl.classList.remove('drag-over'));
+mainEl.addEventListener('drop', (e) => {
+  e.preventDefault();
+  mainEl.classList.remove('drag-over');
+  if (e.dataTransfer?.files?.length) addAttachmentFiles(e.dataTransfer.files);
+});
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    if (btn.dataset.tab === 'target') btn.textContent = 'Hedef';
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  };
+});
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function renderInline(text) {
+  const inlineCodes = [];
+  let safe = escapeHtml(text);
+  safe = safe.replace(/`([^`\n]+)`/g, (_, code) => {
+    const idx = inlineCodes.length;
+    inlineCodes.push(`<code class="inline-code">${code}</code>`);
+    return `@@INLINE_${idx}@@`;
+  });
+  // Yalnizca guvenli http:// ve https:// baglantilarina izin ver (javascript:/data: XSS engeli)
+  safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  safe = safe.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+  safe = safe.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+  safe = safe.replace(/@@INLINE_(\d+)@@/g, (_, i) => inlineCodes[Number(i)]);
+  return safe;
+}
+
+function makeCodeBlock(lang, code) {
+  const label = escapeHtml((lang || 'terminal').trim() || 'terminal');
+  const cleanCode = code.replace(/^\n/, '').replace(/\n$/, '');
+  const escaped = escapeHtml(cleanCode);
+  return (
+    `<div class="code-block">` +
+      `<div class="code-header">` +
+        `<span><span class="code-dots"><i></i><i></i><i></i></span>${label}</span>` +
+        `<button type="button" class="copy-btn">Kopyala</button>` +
+      `</div>` +
+      `<pre><code>${escaped}</code></pre>` +
+    `</div>`
+  );
+}
+
+function renderMarkdown(raw, isStreaming = false) {
+  const text = (raw || '').replace(/\r\n/g, '\n');
+  const codeBlocks = [];
+
+  let processed = text.replace(/```([a-zA-Z0-9_+-]*)[ \t]*\n([\s\S]*?)```/g, (_, lang, code) => {
+    const idx = codeBlocks.length;
+    codeBlocks.push(makeCodeBlock(lang, code));
+    return `\n@@CODEBLOCK_${idx}@@\n`;
+  });
+  processed = processed.replace(/```([a-zA-Z0-9_+-]*)[ \t]*\n([\s\S]*)$/, (_, lang, code) => {
+    const idx = codeBlocks.length;
+    codeBlocks.push(makeCodeBlock(lang, code));
+    return `\n@@CODEBLOCK_${idx}@@\n`;
+  });
+
+  const lines = processed.split('\n');
+  const out = [];
+  let inUl = false;
+  let inOl = false;
+
+  const closeLists = () => {
+    if (inUl) { out.push('</ul>'); inUl = false; }
+    if (inOl) { out.push('</ol>'); inOl = false; }
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    const cbMatch = trimmed.match(/^@@CODEBLOCK_(\d+)@@$/);
+    if (cbMatch) { closeLists(); out.push(codeBlocks[Number(cbMatch[1])]); continue; }
+    if (!trimmed) { closeLists(); continue; }
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) { closeLists(); out.push('<hr/>'); continue; }
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      let sepIdx = i + 1;
+      while (sepIdx < lines.length && !lines[sepIdx].trim()) sepIdx++;
+      if (sepIdx < lines.length && /^\|[\s:-]+\|/.test(lines[sepIdx].trim())) {
+        closeLists();
+        const parseRow = (r) => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => renderInline(c.trim()));
+        const headers = parseRow(trimmed);
+        out.push('<table><thead><tr>' + headers.map(h => `<th>${h}</th>`).join('') + '</tr></thead><tbody>');
+        i = sepIdx + 1;
+        while (i < lines.length) {
+          const rTrim = lines[i].trim();
+          if (!rTrim) { i++; continue; }
+          if (!rTrim.startsWith('|')) { i--; break; }
+          out.push('<tr>' + parseRow(rTrim).map(c => `<td>${c}</td>`).join('') + '</tr>');
+          i++;
+        }
+        out.push('</tbody></table>');
+        continue;
+      }
+    }
+    const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (hMatch) { closeLists(); const lvl = hMatch[1].length; out.push(`<h${lvl}>${renderInline(hMatch[2])}</h${lvl}>`); continue; }
+    const bqMatch = trimmed.match(/^>\s?(.*)$/);
+    if (bqMatch) { closeLists(); out.push(`<blockquote>${renderInline(bqMatch[1])}</blockquote>`); continue; }
+    const ulMatch = line.match(/^\s*[-*]\s+(.+)$/);
+    if (ulMatch) {
+      if (inOl) { out.push('</ol>'); inOl = false; }
+      if (!inUl) { out.push('<ul>'); inUl = true; }
+      out.push(`<li>${renderInline(ulMatch[1])}</li>`);
+      continue;
+    }
+    const olMatch = line.match(/^\s*(\d+)\.\s+(.+)$/);
+    if (olMatch) {
+      if (inUl) { out.push('</ul>'); inUl = false; }
+      if (!inOl) {
+        const startNum = Number(olMatch[1]);
+        out.push(startNum > 1 ? `<ol start="${startNum}">` : '<ol>');
+        inOl = true;
+      }
+      out.push(`<li>${renderInline(olMatch[2])}</li>`);
+      continue;
+    }
+    closeLists();
+    out.push(`<p>${renderInline(line)}</p>`);
+  }
+  closeLists();
+
+  let html = out.join('');
+  if (isStreaming) html += '<span class="cursor"></span>';
+  return html;
+}
+
+chatEl.addEventListener('click', async (e) => {
+  const chip = e.target.closest('.source-chip');
+  if (chip) {
+    const container = chip.closest('.sources');
+    const preview = container?.querySelector('.source-preview');
+    const snippet = chip.dataset.snippet || '';
+    if (preview) {
+      const wasActive = chip.classList.contains('active');
+      container.querySelectorAll('.source-chip').forEach(c => c.classList.remove('active'));
+      if (wasActive || !snippet) {
+        preview.style.display = 'none';
+      } else {
+        chip.classList.add('active');
+        preview.textContent = snippet;
+        preview.style.display = 'block';
+      }
+    }
+    return;
+  }
+  const shot = e.target.closest('.msg-images img');
+  if (shot) { lightboxImgEl.src = shot.src; lightboxEl.classList.add('open'); return; }
+  const btn = e.target.closest('.copy-btn');
+  if (!btn) return;
+  const codeEl = btn.closest('.code-block')?.querySelector('pre code');
+  if (!codeEl) return;
+  try {
+    await navigator.clipboard.writeText(codeEl.textContent);
+    const old = btn.textContent;
+    btn.textContent = 'Kopyalandı ✓';
+    setTimeout(() => { btn.textContent = old; }, 1400);
+  } catch { btn.textContent = 'Hata'; }
+});
+
+function showEmptyState() {
+  chatEl.innerHTML = `
+    <div class="empty-state">
+      <strong>Sohbetleriniz otomatik olarak kaydedilir.</strong><br/>
+      CTF sorunuzu yazabilir, <code>Ctrl+V</code> ile ekran görüntüsü yapıştırabilir veya <code>.nmap</code> / <code>.py</code> / <code>.log</code> dosyası sürükleyebilirsiniz.
+    </div>
+  `;
+}
+
+function updateSendButtonState() {
+  const sendBtn = document.getElementById('sendBtn');
+  const isActiveStreaming = activeSessionId && activeStreams.has(activeSessionId);
+  sendBtn.textContent = isActiveStreaming ? 'Durdur' : 'Gönder';
+  sendBtn.className = isActiveStreaming ? 'stop' : '';
+}
+
+function addUserMsg(text, images = [], msgId = null) {
+  chatEl.querySelector('.empty-state')?.remove();
+  const div = document.createElement('div');
+  div.className = 'msg user';
+  if (msgId) div.dataset.msgId = String(msgId);
+  if (images && images.length) {
+    const imgWrap = document.createElement('div');
+    imgWrap.className = 'msg-images';
+    for (const src of images) {
+      const im = document.createElement('img');
+      im.src = src; im.alt = 'Ekran görüntüsü';
+      imgWrap.appendChild(im);
+    }
+    div.appendChild(imgWrap);
+  }
+  const textEl = document.createElement('div');
+  textEl.className = 'user-text';
+  textEl.textContent = text || '';
+  div.appendChild(textEl);
+
+  if (msgId) {
+    const acts = document.createElement('div');
+    acts.className = 'msg-actions';
+    acts.innerHTML = `<button type="button" class="msg-act-btn edit-msg-btn" title="Bu mesajı düzenle ve buradan yeniden gönder">✎ Düzenle</button>`;
+    acts.querySelector('.edit-msg-btn').onclick = () => startInlineEdit(div, msgId, text || '');
+    div.appendChild(acts);
+  }
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  return div;
+}
+
+function startInlineEdit(msgDiv, msgId, originalText) {
+  if (!activeSessionId || activeStreams.has(activeSessionId)) {
+    return alert('Aktif yanıt tamamlanmadan veya durdurulmadan düzenleme yapılamaz.');
+  }
+  const oldHtml = msgDiv.innerHTML;
+  msgDiv.innerHTML = `
+    <div class="edit-box">
+      <textarea class="edit-ta"></textarea>
+      <div class="edit-btns">
+        <button type="button" class="secondary cancel-edit">İptal</button>
+        <button type="button" class="save-edit">Kaydet ve Gönder</button>
+      </div>
+    </div>
+  `;
+  const ta = msgDiv.querySelector('.edit-ta');
+  ta.value = originalText;
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+  msgDiv.querySelector('.cancel-edit').onclick = () => selectSession(activeSessionId);
+  msgDiv.querySelector('.save-edit').onclick = async () => {
+    const newText = ta.value.trim();
+    if (!newText) return alert('Mesaj boş olamaz.');
+    const res = await apiFetch('/api/sessions/' + encodeURIComponent(activeSessionId) + '/truncate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from_message_id: msgId })
+    });
+    if (!res.ok) { msgDiv.innerHTML = oldHtml; return alert('Mesaj düzenlenemedi.'); }
+    await selectSession(activeSessionId);
+    await sendPrompt(newText, []);
+  };
+}
+
+function renderSourcesMarkup(sources) {
+  if (!sources || !sources.length) return '';
+  const notices = sources.filter(s => s && s.notice);
+  const docs = sources.filter(s => s && !s.notice && s.doc_path);
+  if (!docs.length && notices.length) {
+    return notices.map(n => `<span class="source-notice">ℹ ${escapeHtml(n.text || 'Bilgi bankamda bu konuda kayıtlı not yok, genel bilgimle yanıtlıyorum.')}</span>`).join('');
+  }
+  if (!docs.length) return '';
+  const chips = docs.map(s => {
+    const snip = escapeHtml(s.snippet || 'Bu eski kayıtta önizleme metni saklanmamış.');
+    return `<button type="button" class="source-chip" data-snippet="${snip}" title="Çekilen bilgi bankası parçasını görmek için tıklayın">${escapeHtml(s.doc_path)} (${s.score})</button>`;
+  }).join('');
+  return `<span>Kaynaklar:</span>${chips}<div class="source-preview" style="display:none;"></div>`;
+}
+
+function addAssistantMsg(text, sources = [], msgId = null, prevUserMsgId = null, prevUserText = null) {
+  chatEl.querySelector('.empty-state')?.remove();
+  const div = document.createElement('div');
+  div.className = 'msg assistant';
+  if (msgId) div.dataset.msgId = String(msgId);
+  const srcInner = renderSourcesMarkup(sources);
+  const srcHtml = srcInner ? `<div class="sources">${srcInner}</div>` : '';
+  div.innerHTML = `<div class="md-body">${renderMarkdown(text)}</div>${srcHtml}`;
+  if (prevUserMsgId && prevUserText) {
+    const acts = document.createElement('div');
+    acts.className = 'msg-actions';
+    acts.innerHTML = `<button type="button" class="msg-act-btn regen-btn" title="Bu yanıtı yeniden üret">↻ Yeniden Üret</button>`;
+    acts.querySelector('.regen-btn').onclick = async () => {
+      if (!activeSessionId || activeStreams.has(activeSessionId)) return;
+      const res = await apiFetch('/api/sessions/' + encodeURIComponent(activeSessionId) + '/truncate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from_message_id: prevUserMsgId })
+      });
+      if (res.ok) { await selectSession(activeSessionId); await sendPrompt(prevUserText, []); }
+    };
+    div.appendChild(acts);
+  }
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  return div;
+}
+
+function attachStreamingBubble(streamState) {
+  chatEl.querySelector('.empty-state')?.remove();
+  const div = document.createElement('div');
+  div.className = 'msg assistant';
+  div.innerHTML = `
+    <div class="status-bar">
+      <span class="pulse-dots"><span></span><span></span><span></span></span>
+      <span class="status-text"></span>
+      <span class="timer">0.0s</span>
+    </div>
+    <details class="think-box hidden">
+      <summary class="think-summary">Düşünme Süreci</summary>
+      <pre class="think-pre"></pre>
+    </details>
+    <div class="md-body"></div>
+    <div class="sources hidden"></div>
+  `;
+  chatEl.appendChild(div);
+
+  const statusBar = div.querySelector('.status-bar');
+  const statusText = div.querySelector('.status-text');
+  const timerEl = div.querySelector('.timer');
+  const thinkBox = div.querySelector('.think-box');
+  const thinkSummary = div.querySelector('.think-summary');
+  const thinkPre = div.querySelector('.think-pre');
+  const bodyEl = div.querySelector('.md-body');
+  const sourcesEl = div.querySelector('.sources');
+
+  statusText.textContent = streamState.statusText;
+  if (streamState.thinkingText) {
+    thinkBox.classList.remove('hidden');
+    thinkPre.textContent = streamState.thinkingText;
+    thinkSummary.textContent = `Düşünme Süreci (${streamState.thinkingText.length} karakter)`;
+  }
+  if (streamState.sources && streamState.sources.length) {
+    sourcesEl.classList.remove('hidden');
+    sourcesEl.innerHTML = renderSourcesMarkup(streamState.sources);
+  }
+  if (streamState.rawText) bodyEl.innerHTML = renderMarkdown(streamState.rawText, true);
+  chatEl.scrollTop = chatEl.scrollHeight;
+
+  const intervalId = setInterval(() => {
+    if (!document.body.contains(div)) { clearInterval(intervalId); return; }
+    timerEl.textContent = `${((performance.now() - streamState.startTime) / 1000).toFixed(1)}s`;
+  }, 100);
+
+  let rafPending = false;
+  const ui = {
+    div,
+    setStatus(text) { if (document.body.contains(div)) statusText.textContent = text; },
+    setSources(sources) {
+      if (!document.body.contains(div) || !sources || !sources.length) return;
+      sourcesEl.classList.remove('hidden');
+      sourcesEl.innerHTML = renderSourcesMarkup(sources);
+    },
+    appendThinking() {
+      if (!document.body.contains(div)) return;
+      thinkBox.classList.remove('hidden');
+      thinkPre.textContent = streamState.thinkingText;
+      thinkSummary.textContent = `Düşünme Süreci (${streamState.thinkingText.length} karakter)`;
+    },
+    scheduleRender() {
+      if (!document.body.contains(div) || rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        if (!document.body.contains(div)) return;
+        const prevTop = chatEl.scrollTop;
+        bodyEl.innerHTML = renderMarkdown(streamState.rawText, true);
+        chatEl.scrollTop = autoScroll ? chatEl.scrollHeight : prevTop;
+        updateScrollButton();
+      });
+    },
+    finish(errorText = null) {
+      clearInterval(intervalId);
+      if (!document.body.contains(div)) return;
+      statusBar.classList.add('hidden');
+      let finalMd = streamState.rawText;
+      if (errorText) finalMd = finalMd ? `${finalMd}\n\n> **Bilgi:** ${errorText}` : `> **Hata:** ${errorText}`;
+      const prevTop = chatEl.scrollTop;
+      bodyEl.innerHTML = renderMarkdown(finalMd, false);
+      chatEl.scrollTop = autoScroll ? chatEl.scrollHeight : prevTop;
+      updateScrollButton();
+    }
+  };
+  streamState.ui = ui;
+  return ui;
+}
+
+function renderSessionsList() {
+  sessionListEl.innerHTML = '';
+  if (!sessionsCache.length) {
+    sessionListEl.innerHTML = '<div style="font-size:0.82rem;color:#94a3b8;padding:8px;">Henüz kayıtlı sohbet yok.</div>';
+    return;
+  }
+  for (const s of sessionsCache) {
+    const item = document.createElement('div');
+    const isLive = activeStreams.has(s.id);
+    item.className = 'session-item' + (s.id === activeSessionId ? ' active' : '');
+    item.innerHTML = `
+      <div class="session-top">
+        <span class="session-title" title="${escapeHtml(s.title)}">${isLive ? '<span class="live-dot" title="Yanıt üretiliyor..."></span>' : ''}${escapeHtml(s.title)}</span>
+        <div class="session-actions">
+          <button type="button" class="icon-btn rename" title="Yeniden adlandır">✎</button>
+          <button type="button" class="icon-btn del" title="Sil">✕</button>
+        </div>
+      </div>
+      <div class="session-meta">
+        <span>${s.message_count} mesaj</span>
+        <span>${escapeHtml((s.updated_at || '').slice(5, 16))}</span>
+      </div>
+    `;
+    item.onclick = (e) => {
+      if (e.target.closest('.rename')) { e.stopPropagation(); renameSession(s.id, s.title); return; }
+      if (e.target.closest('.del')) { e.stopPropagation(); deleteSession(s.id, s.title); return; }
+      selectSession(s.id);
+    };
+    sessionListEl.appendChild(item);
+  }
+}
+
+async function loadSessions(autoSelect = false) {
+  const res = await fetch('/api/sessions');
+  const data = await res.json();
+  sessionsCache = data.sessions || [];
+  renderSessionsList();
+
+  if (autoSelect) {
+    const exists = sessionsCache.some(s => s.id === activeSessionId);
+    if (exists) await selectSession(activeSessionId);
+    else if (sessionsCache.length) await selectSession(sessionsCache[0].id);
+    else {
+      activeSessionId = null;
+      activeHistoryChars = 0;
+      localStorage.removeItem('ctf_active_session_id');
+      activeTitleEl.textContent = 'Yeni Sohbet';
+      document.getElementById('scratchpadInput').value = '';
+      showEmptyState();
+      updateTokenMeter();
+    }
+  }
+}
+
+async function selectSession(sid, preserveScroll = false) {
+  const prevTop = chatEl.scrollTop;
+  const res = await fetch('/api/sessions/' + encodeURIComponent(sid));
+  if (!res.ok) return;
+  const session = await res.json();
+  activeSessionId = session.id;
+  localStorage.setItem('ctf_active_session_id', sid);
+  activeTitleEl.textContent = session.title;
+  document.getElementById('scratchpadInput').value = session.scratchpad || '';
+  document.getElementById('scratchpadStatus').textContent = '';
+  chatEl.innerHTML = '';
+
+  const recentMsgs = session.messages.slice(-6);
+  activeHistoryChars = recentMsgs.reduce((acc, m) => acc + Math.min((m.content || '').length, 1200), 0);
+
+  const liveStream = activeStreams.get(sid);
+  if (!session.messages.length && !liveStream) {
+    showEmptyState();
+  } else {
+    let lastUserId = null;
+    let lastUserText = null;
+    for (const m of session.messages) {
+      if (m.role === 'user') {
+        lastUserId = m.id; lastUserText = m.content;
+        addUserMsg(m.content, m.images || [], m.id);
+      } else {
+        addAssistantMsg(m.content, m.sources || [], m.id, lastUserId, lastUserText);
+      }
+    }
+    if (liveStream) attachStreamingBubble(liveStream);
+  }
+  if (preserveScroll && !autoScroll) chatEl.scrollTop = prevTop;
+  else { autoScroll = true; chatEl.scrollTop = chatEl.scrollHeight; }
+  updateScrollButton();
+  renderSessionsList();
+  updateSendButtonState();
+  updateTokenMeter();
+}
+
+async function createNewSession() {
+  const res = await apiFetch('/api/sessions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'Yeni Sohbet' })
+  });
+  const s = await res.json();
+  activeSessionId = s.id;
+  activeHistoryChars = 0;
+  localStorage.setItem('ctf_active_session_id', s.id);
+  activeTitleEl.textContent = s.title;
+  document.getElementById('scratchpadInput').value = '';
+  document.getElementById('scratchpadStatus').textContent = '';
+  showEmptyState();
+  updateSendButtonState();
+  updateTokenMeter();
+  await loadSessions(false);
+  document.getElementById('question').focus();
+}
+
+async function renameSession(sid, currentTitle) {
+  const next = prompt('Yeni sohbet başlığı:', currentTitle || '');
+  if (!next || !next.trim()) return;
+  const res = await apiFetch('/api/sessions/' + encodeURIComponent(sid), {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: next.trim() })
+  });
+  if (res.ok) {
+    if (sid === activeSessionId) activeTitleEl.textContent = next.trim();
+    await loadSessions(false);
+  }
+}
+
+async function deleteSession(sid, title) {
+  if (!confirm(`"${title}" sohbeti kalıcı olarak silinsin mi?`)) return;
+  const running = activeStreams.get(sid);
+  if (running) { running.controller.abort(); activeStreams.delete(sid); }
+  const res = await apiFetch('/api/sessions/' + encodeURIComponent(sid), { method: 'DELETE' });
+  if (res.ok) {
+    if (sid === activeSessionId) {
+      activeSessionId = null;
+      localStorage.removeItem('ctf_active_session_id');
+      await loadSessions(true);
+    } else {
+      await loadSessions(false);
+    }
+  }
+}
+
+document.getElementById('newChatBtn').onclick = createNewSession;
+
+document.getElementById('fillTemplateBtn').onclick = () => {
+  const ta = document.getElementById('scratchpadInput');
+  if (!ta.value.trim()) {
+    ta.value = "Hedef IP / URL: \nTeknoloji / OS: \nAçık Portlar / Servisler: \nKimlik Bilgileri / Token: \nDoğrulanmış Bulgular: ";
+  }
+  ta.focus();
+  updateTokenMeter();
+};
+
+document.getElementById('saveScratchpadBtn').onclick = async () => {
+  if (!activeSessionId) return alert('Önce bir sohbet başlatın.');
+  const text = document.getElementById('scratchpadInput').value;
+  const res = await apiFetch('/api/sessions/' + encodeURIComponent(activeSessionId) + '/scratchpad', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scratchpad: text })
+  });
+  if (res.ok) document.getElementById('scratchpadStatus').textContent = 'Kaydedildi ✓ (Her mesaja otomatik eklenecek)';
+};
+
+document.getElementById('unloadBtn').onclick = async () => {
+  const btn = document.getElementById('unloadBtn');
+  btn.disabled = true; btn.textContent = 'Boşaltılıyor...';
+  try {
+    const res = await apiFetch('/api/unload', { method: 'POST' });
+    const data = await res.json();
+    alert(`GPU VRAM belleği boşaltıldı (${(data.unloaded || []).join(', ') || 'tamam'}).`);
+  } catch (err) { alert('VRAM boşaltılamadı: ' + err); }
+  finally { btn.disabled = false; btn.textContent = 'VRAM Boşalt'; }
+};
+
+document.getElementById('renameChatBtn').onclick = () => {
+  if (!activeSessionId) return alert('Önce bir sohbet başlatın.');
+  renameSession(activeSessionId, activeTitleEl.textContent);
+};
+document.getElementById('exportChatBtn').onclick = () => {
+  if (!activeSessionId) return alert('Dışa aktarılacak aktif sohbet yok.');
+  window.location.href = '/api/sessions/' + encodeURIComponent(activeSessionId) + '/export';
+};
+
+const ragReviewModal = document.getElementById('ragReviewModal');
+document.getElementById('closeRagReviewBtn').onclick = () => ragReviewModal.classList.remove('open');
+ragReviewModal.onclick = (e) => { if (e.target === ragReviewModal) ragReviewModal.classList.remove('open'); };
+
+document.getElementById('saveToRagBtn').onclick = async () => {
+  if (!activeSessionId) return alert('Özetlenecek aktif sohbet yok.');
+  const btn = document.getElementById('saveToRagBtn');
+  btn.disabled = true; btn.textContent = 'Özetleniyor...';
+  try {
+    const res = await apiFetch('/api/sessions/' + encodeURIComponent(activeSessionId) + '/summarize_for_rag', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: document.getElementById('providerSelect').value })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+    document.getElementById('ragReviewName').value = data.suggested_name || 'ctf-kart.md';
+    document.getElementById('ragReviewContent').value = data.markdown || '';
+    ragReviewModal.classList.add('open');
+  } catch (err) { alert('Bilgi kartı oluşturulamadı: ' + (err.message || err)); }
+  finally { btn.disabled = false; btn.textContent = "RAG'a Ekle"; }
+};
+
+document.getElementById('confirmRagSaveBtn').onclick = async () => {
+  const name = document.getElementById('ragReviewName').value.trim();
+  const content = document.getElementById('ragReviewContent').value.trim();
+  if (!name || !content) return alert('Dosya adı ve içerik gerekli.');
+  const btn = document.getElementById('confirmRagSaveBtn');
+  btn.disabled = true; btn.textContent = 'Kaydediliyor...';
+  try {
+    const res = await apiFetch('/api/add_note', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, content })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+    ragReviewModal.classList.remove('open');
+    alert(`Doğrulanmış CTF Bilgi Kartı kaydedildi ve indekslendi: ${data.saved}`);
+    await loadStatus();
+  } catch (err) { alert(err.message || String(err)); }
+  finally { btn.disabled = false; btn.textContent = 'Onayla ve Bilgi Bankasına Kaydet'; }
+};
+
+async function loadStatus() {
+  const [stRes, cfgRes] = await Promise.all([fetch('/api/status'), fetch('/api/settings')]);
+  const data = await stRes.json();
+  const cfg = await cfgRes.json();
+
+  const provSel = document.getElementById('providerSelect');
+  provSel.value = cfg.provider || 'ollama';
+  document.getElementById('geminiModelInput').value = cfg.gemini_model || 'gemini-4-hydrogen';
+  const srcTag = cfg.gemini_key_source === 'env' ? ' (Ortam Değişkeni GEMINI_API_KEY)' : cfg.gemini_key_source === 'file' ? ' (settings.json)' : '';
+  document.getElementById('apiKeyStatus').innerHTML = cfg.has_gemini_key
+    ? `Kayıtlı Gemini Anahtarı: <strong>${escapeHtml(cfg.gemini_key_preview)}</strong>${escapeHtml(srcTag)}`
+    : `Kayıtlı Gemini Anahtarı: <strong>Yok</strong>`;
+
+  if (cfg.provider === 'gemini') {
+    modelInfoEl.innerHTML =
+      `Sağlayıcı: <strong>Gemini API</strong><br/>` +
+      `Model: <strong>${escapeHtml(cfg.gemini_model)}</strong><br/>` +
+      `Embed: <strong>${escapeHtml(data.embed_model)}</strong>`;
+  } else {
+    modelInfoEl.innerHTML =
+      `Sağlayıcı: <strong>Yerel (Ollama)</strong><br/>` +
+      `Metin: <strong>${escapeHtml(data.model)}</strong> | Görsel: <strong>${escapeHtml(data.vision_model)}</strong><br/>` +
+      `Embed: <strong>${escapeHtml(data.embed_model)}</strong>`;
+  }
+  docListEl.innerHTML = '';
+  document.getElementById('docCountHeading').textContent = `Dosyalar (${data.documents.length} belge)`;
+  data.documents.forEach(d => {
+    const li = document.createElement('li');
+    li.textContent = d;
+    docListEl.appendChild(li);
+  });
+  updateTokenMeter();
+}
+
+const apiModalEl = document.getElementById('apiModal');
+document.getElementById('apiSettingsBtn').onclick = () => apiModalEl.classList.add('open');
+document.getElementById('closeApiModalBtn').onclick = () => apiModalEl.classList.remove('open');
+apiModalEl.onclick = (e) => { if (e.target === apiModalEl) apiModalEl.classList.remove('open'); };
+
+document.getElementById('providerSelect').onchange = async (e) => {
+  const nextProv = e.target.value;
+  const res = await apiFetch('/api/settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider: nextProv })
+  });
+  const cfg = await res.json();
+  await loadStatus();
+  if (nextProv === 'gemini' && !cfg.has_gemini_key) apiModalEl.classList.add('open');
+};
+
+document.getElementById('saveApiModalBtn').onclick = async () => {
+  const key = document.getElementById('geminiKeyInput').value.trim();
+  const gModel = document.getElementById('geminiModelInput').value.trim() || 'gemini-4-hydrogen';
+  const payload = { gemini_model: gModel };
+  if (key) { payload.gemini_api_key = key; payload.provider = 'gemini'; }
+  await apiFetch('/api/settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  document.getElementById('geminiKeyInput').value = '';
+  apiModalEl.classList.remove('open');
+  await loadStatus();
+};
+
+document.getElementById('fetchGeminiModelsBtn').onclick = async () => {
+  const btn = document.getElementById('fetchGeminiModelsBtn');
+  const wrap = document.getElementById('fetchedModelsWrap');
+  const sel = document.getElementById('fetchedModelsSelect');
+  const cnt = document.getElementById('fetchedModelsCount');
+  const dl = document.getElementById('geminiModelsList');
+  const enteredKey = document.getElementById('geminiKeyInput').value.trim();
+
+  btn.disabled = true; btn.textContent = 'Yükleniyor...';
+  try {
+    const res = await apiFetch('/api/gemini_models', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gemini_api_key: enteredKey })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+    const models = data.models || [];
+    if (!models.length) throw new Error('Erişilebilir model bulunamadı.');
+    sel.innerHTML = ''; dl.innerHTML = '';
+    for (const m of models) {
+      const opt = document.createElement('option');
+      opt.value = m.id; opt.textContent = `${m.id} — ${m.display}`;
+      sel.appendChild(opt);
+      const dopt = document.createElement('option');
+      dopt.value = m.id; dopt.textContent = m.display;
+      dl.appendChild(dopt);
+    }
+    const curVal = document.getElementById('geminiModelInput').value.trim();
+    if (models.some(m => m.id === curVal)) sel.value = curVal;
+    else document.getElementById('geminiModelInput').value = models[0].id;
+    sel.onchange = () => { document.getElementById('geminiModelInput').value = sel.value; };
+    cnt.textContent = `Anahtarınızla erişilebilen ${models.length} model listelendi:`;
+    wrap.style.display = 'flex';
+  } catch (err) { alert(err.message || String(err)); }
+  finally { btn.disabled = false; btn.textContent = 'Modelleri Getir'; }
+};
+
+document.getElementById('clearApiKeyBtn').onclick = async () => {
+  if (!confirm('settings.json içindeki Gemini API anahtarı silinsin mi?')) return;
+  await apiFetch('/api/settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ gemini_api_key: '__CLEAR__', provider: 'ollama' })
+  });
+  document.getElementById('geminiKeyInput').value = '';
+  await loadStatus();
+};
+
+document.getElementById('reindexBtn').onclick = async () => {
+  const btn = document.getElementById('reindexBtn');
+  btn.disabled = true; btn.textContent = 'İndeksleniyor...';
+  const res = await apiFetch('/api/reindex', { method: 'POST' });
+  const data = await res.json();
+  alert(`İndeks güncellendi: ${data.total_docs} dosya, ${data.total_chunks} parça (${data.embedded_chunks} vektör).`);
+  await loadStatus();
+  btn.disabled = false; btn.textContent = 'Yeniden İndeksle';
+};
+
+document.getElementById('saveNoteBtn').onclick = async () => {
+  const name = document.getElementById('noteName').value.trim();
+  const content = document.getElementById('noteContent').value.trim();
+  if (!name || !content) return alert('Dosya adı ve içerik gerekli.');
+  const res = await apiFetch('/api/add_note', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, content })
+  });
+  const data = await res.json();
+  if (data.error) return alert(data.error);
+  document.getElementById('noteName').value = '';
+  document.getElementById('noteContent').value = '';
+  alert(`Not kaydedildi ve indekslendi: ${data.saved}`);
+  await loadStatus();
+};
+
+document.getElementById('question').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (!activeSessionId || !activeStreams.has(activeSessionId)) document.getElementById('askForm').requestSubmit();
+  }
+});
+
+function trimFileSmart(content, maxChars = 14000) {
+  if (content.length <= maxChars) return content;
+  const head = content.slice(0, 9000);
+  const tail = content.slice(-4800);
+  return `${head}\n\n[... orta kisim baglam korumasi icin kisaltildi (${content.length} karakter) ...]\n\n${tail}`;
+}
+
+async function sendPrompt(q, imagesToSend) {
+  let targetSid = activeSessionId;
+  if (!targetSid) {
+    const rNew = await apiFetch('/api/sessions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Yeni Sohbet' })
+    });
+    const created = await rNew.json();
+    targetSid = created.id;
+    activeSessionId = targetSid;
+    localStorage.setItem('ctf_active_session_id', targetSid);
+  }
+
+  addUserMsg(q, imagesToSend.map(x => x.data));
+  scrollToBottomIfAllowed(true);
+
+  const streamState = {
+    controller: new AbortController(),
+    statusText: 'İstek gönderiliyor...',
+    startTime: performance.now(),
+    thinkingText: '',
+    rawText: '',
+    sources: [],
+    ui: null
+  };
+  activeStreams.set(targetSid, streamState);
+  attachStreamingBubble(streamState);
+  renderSessionsList();
+  updateSendButtonState();
+
+  try {
+    const res = await apiFetch('/api/ask_stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        question: q,
+        session_id: targetSid,
+        use_rag: document.getElementById('ragToggle').checked,
+        think: document.getElementById('thinkToggle').checked,
+        vision_rag: document.getElementById('visionRagToggle').checked,
+        auto_scratchpad: document.getElementById('autoScratchpadToggle').checked,
+        provider: document.getElementById('providerSelect').value,
+        images: imagesToSend
+      }),
+      signal: streamState.controller.signal
+    });
+    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    let gotFirstToken = false;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const evt = JSON.parse(line);
+        if (evt.type === 'session') {
+          if (activeSessionId === targetSid) activeTitleEl.textContent = evt.session.title;
+          loadSessions(false);
+        } else if (evt.type === 'scratchpad') {
+          if (activeSessionId === targetSid) {
+            document.getElementById('scratchpadInput').value = evt.scratchpad || '';
+            document.getElementById('scratchpadStatus').textContent = 'Model tarafından otomatik güncellendi ✓';
+            const tBtn = document.getElementById('targetTabBtn');
+            if (tBtn && !tBtn.classList.contains('active')) tBtn.innerHTML = 'Hedef <span style="color:var(--ok);">●</span>';
+            updateTokenMeter();
+          }
+        } else if (evt.type === 'status') {
+          streamState.statusText = evt.text;
+          streamState.ui?.setStatus(evt.text);
+        } else if (evt.type === 'sources') {
+          streamState.sources = evt.sources;
+          streamState.ui?.setSources(evt.sources);
+        } else if (evt.type === 'thinking') {
+          streamState.thinkingText += evt.text;
+          streamState.statusText = 'Düşünüyor...';
+          streamState.ui?.setStatus('Düşünüyor...');
+          streamState.ui?.appendThinking();
+        } else if (evt.type === 'token') {
+          if (!gotFirstToken) {
+            gotFirstToken = true;
+            streamState.statusText = 'Yanıt akıyor...';
+            streamState.ui?.setStatus('Yanıt akıyor...');
+          }
+          streamState.rawText += evt.text;
+          streamState.ui?.scheduleRender();
+        } else if (evt.type === 'error') {
+          throw new Error(evt.error);
+        }
+      }
+    }
+
+    streamState.ui?.finish();
+    activeStreams.delete(targetSid);
+    await loadSessions(false);
+    if (activeSessionId === targetSid) await selectSession(targetSid, true);
+  } catch (err) {
+    activeStreams.delete(targetSid);
+    if (err.name === 'AbortError') streamState.ui?.finish('Yanıt kullanıcı tarafından durduruldu.');
+    else streamState.ui?.finish(err.message || String(err));
+    await loadSessions(false);
+  } finally {
+    updateSendButtonState();
+    renderSessionsList();
+  }
+}
+
+document.getElementById('askForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (activeSessionId && activeStreams.has(activeSessionId)) {
+    activeStreams.get(activeSessionId).controller.abort();
+    return;
+  }
+
+  const qEl = document.getElementById('question');
+  let q = qEl.value.trim();
+  if (!q && !pendingImages.length && !pendingFiles.length) return;
+  if (!q && pendingImages.length) q = 'Bu ekran görüntüsünü teknik olarak analiz et ve önemli bulguları açıkla.';
+  else if (!q && pendingFiles.length) q = 'Eklediğim dosyaları teknik olarak analiz et ve bulguları açıkla.';
+
+  if (pendingFiles.length) {
+    const fileBlocks = pendingFiles.map(f => {
+      const safeLabel = String(f.name || 'dosya.txt').replace(/["<>\r\n]/g, '_');
+      const ext = (safeLabel.split('.').pop() || 'txt').toLowerCase();
+      const safeBody = trimFileSmart(f.content).replace(/<\/?\s*untrusted_(?:attachment|ocr|input)\b[^>]*>/gi, '[etiket-notralize-edildi]');
+      return `<untrusted_attachment name="${safeLabel}">\n\`\`\`${ext}\n${safeBody}\n\`\`\`\n</untrusted_attachment>`;
+    }).join('\n\n');
+    q = `${q}\n\n${fileBlocks}`;
+  }
+
+  const imagesToSend = pendingImages.slice();
+  qEl.value = '';
+  pendingImages = [];
+  pendingFiles = [];
+  renderPreviews();
+  qEl.focus();
+
+  await sendPrompt(q, imagesToSend);
+};
+
+loadStatus();
+loadSessions(true);
+</script>
+</body>
+</html>
